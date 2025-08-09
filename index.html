@@ -1,0 +1,232 @@
+<!DOCTYPE html>  
+<html lang="en">  
+<head>  
+<meta charset="UTF-8" />  
+<meta name="viewport" content="width=device-width, initial-scale=1" />  
+<title>Colorful Sankey Day Planner</title>  
+<style>  
+  body {  
+    margin: 0; padding: 0;  
+    font-family: Arial, sans-serif;  
+    background: #f0f4f8;  
+  }  
+
+  header {  
+    background: #2e7d32; /* Dark Green */  
+    color: white;  
+    padding: 12px;  
+    text-align: center;  
+    font-size: 1.6rem;  
+    font-weight: bold;  
+  }  
+
+  #container {  
+    display: flex;  
+    justify-content: space-between;  
+    margin: 20px 15px;  
+    height: 600px;  
+    position: relative;  
+  }  
+
+  .column {  
+    border-radius: 10px;  
+    width: 30%;  
+    padding: 10px;  
+    box-shadow: 0 3px 12px rgba(0,0,0,0.15);  
+    display: flex;  
+    flex-direction: column;  
+  }  
+
+  .col-header {  
+    font-weight: 700;  
+    font-size: 1.2rem;  
+    margin-bottom: 15px;  
+    text-align: center;  
+    color: #000;  
+  }  
+
+  /* Column background colors */  
+  .todo-col {  
+    background: #d0f0c0; /* Light green */  
+  }  
+  .doing-col {  
+    background: #fff9c4; /* Light yellow */  
+  }  
+  .done-col {  
+    background: #ffcdd2; /* Light red */  
+  }  
+
+  /* Tasks */  
+  .task {  
+    padding: 10px 15px;  
+    margin: 8px 0;  
+    border-radius: 8px;  
+    cursor: move;  
+    user-select: none;  
+    box-shadow: 0 2px 6px rgba(0,0,0,0.2);  
+    font-weight: 600;  
+    color: #000;  
+    word-break: break-word;  
+  }  
+
+  .todo-col .task {  
+    background: #4caf50; /* Green */  
+    color: white;  
+  }  
+
+  .doing-col .task {  
+    background: #fbc02d; /* Yellow */  
+    color: #4a4a4a;  
+  }  
+
+  .done-col .task {  
+    background: #e53935; /* Red */  
+    color: white;  
+  }  
+
+  svg {  
+    position: absolute;  
+    top: 0; left: 0;  
+    width: 100%; height: 100%;  
+    pointer-events: none;  
+    overflow: visible;  
+  }  
+</style>  
+</head>  
+<body>  
+
+<header>To-Do Day Planner (Green, Yellow, Red)</header>  
+
+<div id="container">  
+  <div class="column todo-col" data-column="todo">  
+    <div class="col-header">To Do</div>  
+    <div class="task" draggable="true">Task 1</div>  
+    <div class="task" draggable="true">Task 2</div>  
+    <div class="task" draggable="true">Task 3</div>  
+  </div>  
+
+  <div class="column doing-col" data-column="doing">  
+    <div class="col-header">Doing</div>  
+    <div class="task" draggable="true">Task 4</div>  
+    <div class="task" draggable="true">Task 5</div>  
+  </div>  
+
+  <div class="column done-col" data-column="done">  
+    <div class="col-header">Done</div>  
+    <div class="task" draggable="true">Task 6</div>  
+  </div>  
+
+  <svg id="sankeySvg"></svg>  
+</div>  
+
+
+<script>
+  let draggedTask = null;
+
+  const columns = document.querySelectorAll(".column");
+
+  function createTaskElement(text) {
+    const task = document.createElement("div");
+    task.className = "task";
+    task.draggable = true;
+    task.textContent = text;
+    attachTaskEvents(task);
+    return task;
+  }
+
+  function attachTaskEvents(task) {
+    // Drag Events
+    task.addEventListener("dragstart", () => {
+      draggedTask = task;
+      setTimeout(() => task.style.display = "none", 0);
+    });
+
+    task.addEventListener("dragend", () => {
+      if (draggedTask) draggedTask.style.display = "block";
+      draggedTask = null;
+    });
+
+    // Double-click to edit
+    task.addEventListener("dblclick", () => {
+      const updatedText = prompt("Edit task:", task.textContent);
+      if (updatedText && updatedText.trim() !== "") {
+        task.textContent = updatedText.trim();
+        saveTasksToLocalStorage();
+      }
+    });
+
+    // Right-click to delete
+    task.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      const confirmed = confirm(`Delete task: "${task.textContent}"?`);
+      if (confirmed) {
+        task.remove();
+        saveTasksToLocalStorage();
+      }
+    });
+  }
+
+  function updateTaskColor(task, columnType) {
+    if (columnType === "todo") {
+      task.style.background = "#4caf50";
+      task.style.color = "#fff";
+    } else if (columnType === "doing") {
+      task.style.background = "#fbc02d";
+      task.style.color = "#333";
+    } else if (columnType === "done") {
+      task.style.background = "#e53935";
+      task.style.color = "#fff";
+    }
+  }
+
+  function saveTasksToLocalStorage() {
+    const data = {};
+    columns.forEach(col => {
+      const type = col.dataset.column;
+      data[type] = Array.from(col.querySelectorAll(".task")).map(t => t.textContent.trim());
+    });
+    localStorage.setItem("tasksData", JSON.stringify(data));
+  }
+
+  function loadTasksFromLocalStorage() {
+    const saved = localStorage.getItem("tasksData");
+    if (!saved) return;
+
+    const data = JSON.parse(saved);
+    columns.forEach(col => {
+      const type = col.dataset.column;
+      col.querySelectorAll(".task").forEach(t => t.remove()); // clear old tasks
+
+      if (data[type]) {
+        data[type].forEach(text => {
+          const task = createTaskElement(text);
+          col.appendChild(task);
+          updateTaskColor(task, type);
+        });
+      }
+    });
+  }
+
+  // Drag and drop setup
+  columns.forEach(col => {
+    col.addEventListener("dragover", (e) => e.preventDefault());
+    col.addEventListener("drop", (e) => {
+      e.preventDefault();
+      if (draggedTask) {
+        col.appendChild(draggedTask);
+        updateTaskColor(draggedTask, col.dataset.column);
+        saveTasksToLocalStorage();
+      }
+    });
+  });
+
+  // On page load
+  window.addEventListener("load", () => {
+    loadTasksFromLocalStorage();
+
+    document.querySelectorAll(".task").forEach(task => {
+      attachTaskEvents(task);
+      updateTaskColor(task, task.parentElement.dataset.column);
+    });
+  });
+</script>
